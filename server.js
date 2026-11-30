@@ -8,7 +8,7 @@ app.use(express.json());
 app.post('/api/send_mail', async (req, res) => {
   console.log("收到发信请求:", req.body);
   const { sender_name, subject, content, to } = req.body;
-  const targetEmail = to || process.env.TO_EMAIL; // 兜底
+  const targetEmail = to || process.env.TO_EMAIL; // 兜底邮箱
 
   if (!targetEmail) {
     return res.status(400).json({ ok: false, msg: "缺少收件邮箱 to" });
@@ -44,22 +44,22 @@ app.post('/api/send_mail', async (req, res) => {
 app.post('/api/inbound', (req, res) => {
   const event = req.body;
   
-  // 打印一下收到的完整数据，方便在 Render 日志里查看
-  console.log("【收到 Webhook 推送】", JSON.stringify(event, null, 2));
-
-  // 判断是否是收到邮件的事件
+  // 在日志里打印
+  console.log("【收到 Webhook 推送】");
   if (event.type === 'email.received') {
     const emailData = event.data;
-    console.log("=====================");
-    console.log("收到回信啦！");
     console.log("发件人:", emailData.from);
     console.log("主题:", emailData.subject);
     console.log("内容:", emailData.text);
-    console.log("=====================");
   }
 
- // 直接把我们收到的数据，当作结果塞回去！
-  res.status(200).json({ 收到啦: true, 内容: req.body });
+  // 【关键改动】把收到的数据作为 JSON 返回，让 Resend 看到！
+  res.status(200).json({ 
+    status: "success", 
+    message: "AI已经成功收到回信啦！",
+    received_data: event 
+  });
+});
 
 // ================= 3. 根路径健康检查 =================
 app.get('/', (req, res) => res.send("邮件服务运行中"));
