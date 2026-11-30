@@ -4,6 +4,10 @@
   "dependencies": {
     "nodemailer": "^6.9.0",
     "imapflow": "^1.0.0",
-    "mailparser": "^3.7.1"
+    "mailparser": "^3.7.1",
+    "express": "^4.19.2"
+  },
+  "scripts": {
+    "start": "node server.js"
   }
 }
