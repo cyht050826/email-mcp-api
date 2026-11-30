@@ -6,10 +6,11 @@ const { simpleParser } = require('mailparser');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-//跨域处理
+//跨域处理（全部换成标准英文短横线）
 app.use((req, res, next)=>{
-  res.setHeader('Access‑Control‑Allow‑Origin','*');
-  res.setHeader('Access‑Control‑Allow‑Methods','POST,GET,OPTIONS');
+  res.setHeader('Access-Control-Allow-Origin','*');
+  res.setHeader('Access-Control-Allow-Methods','POST,GET,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers','Content-Type');
   if(req.method === 'OPTIONS') return res.status(200).end();
   next();
 })
