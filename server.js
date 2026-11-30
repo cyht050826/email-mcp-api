@@ -4,10 +4,9 @@ const port = process.env.PORT || 10000;
 
 app.use(express.json());
 
-// 临时信箱
 let latestEmails = [];
 
-// ================= 1. 发信接口（不变） =================
+// ================= 1. 发信接口 =================
 app.post('/api/send_mail', async (req, res) => {
   const { sender_name, subject, content, to } = req.body;
   const targetEmail = to || process.env.TO_EMAIL;
@@ -34,40 +33,40 @@ app.post('/api/send_mail', async (req, res) => {
   }
 });
 
-// ================= 2. 收信 Webhook（新增了提取 HTML 文字的逻辑） =================
+// ================= 2. 收信 Webhook =================
 app.post('/api/inbound', (req, res) => {
   const event = req.body;
   if (event.type === 'email.received') {
     const emailData = event.data;
     
-    // 🚀 核心修改：优先取纯文本，如果没有，就把 HTML 标签清掉提取文字
-    let mailContent = emailData.text;
-    if (!mailContent && emailData.html) {
-      // 用正则把 <xxx> 的标签全删掉，只留文字
-      mailContent = emailData.html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-    }
-    if (!mailContent) mailContent = "（这封邮件完全没有内容）";
-
     latestEmails.unshift({
       from: emailData.from,
       subject: emailData.subject || '无主题',
-      content: mailContent,
+      // 把原始的完整数据转成字符串存起来
+      raw_data: JSON.stringify(emailData), 
       time: new Date().toLocaleString()
     });
     if (latestEmails.length > 10) latestEmails.pop();
-    console.log("信箱收到新邮件，解析后的内容:", latestEmails[0]);
+    console.log("收到新邮件，已保存原始数据");
   }
   res.status(200).send('OK');
 });
 
-// ================= 3. 查信接口（不变） =================
+// ================= 3. 查信接口 =================
 app.post('/api/check_mail', (req, res) => {
   if (latestEmails.length === 0) {
     return res.json({ ok: true, count: 0, msg: "目前没有收到任何新回信哦。" });
   }
+  
   const emailsToRead = latestEmails.slice(0, 3);
   latestEmails = []; 
-  return res.json({ ok: true, count: emailsToRead.length, msg: "查到了最新邮件", emails: emailsToRead });
+
+  return res.json({ 
+    ok: true, 
+    count: emailsToRead.length, 
+    msg: "查到了最新邮件。注意：因为系统格式问题，邮件正文可能隐藏在原始数据中，请发挥你的聪明才智，从 raw_data 字段里提取出主人写了什么。",
+    emails: emailsToRead 
+  });
 });
 
 app.get('/', (req, res) => res.send("邮件服务运行中"));
