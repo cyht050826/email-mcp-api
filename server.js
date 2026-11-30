@@ -6,7 +6,6 @@ const { simpleParser } = require('mailparser');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-//跨域处理（全部换成标准英文短横线）
 app.use((req, res, next)=>{
   res.setHeader('Access-Control-Allow-Origin','*');
   res.setHeader('Access-Control-Allow-Methods','POST,GET,OPTIONS');
@@ -16,16 +15,20 @@ app.use((req, res, next)=>{
 })
 app.use(express.json());
 
-//发邮件接口 /api/send_mail
+app.use((err, req, res, next) => {
+  console.error('全局捕获错误：',err);
+  res.status(500).json({error: err.message});
+});
+
 app.post('/api/send_mail', async (req,res)=>{
-  const {subject,content,sender_name} = req.body;
-  if(!subject || !content) return res.status(400).json({error:"缺少subject或content"});
-  const displayName = sender_name || "AI Companion";
-  const transporter = nodemailer.createTransport({
-    host:'smtp.qq.com',port:465,secure:true,
-    auth:{user:process.env.QQ_EMAIL,pass:process.env.QQ_AUTH_CODE}
-  })
   try{
+    const {subject,content,sender_name} = req.body;
+    if(!subject || !content) return res.status(400).json({error:"缺少subject或content"});
+    const displayName = sender_name || "AI Companion";
+    const transporter = nodemailer.createTransport({
+      host:'smtp.qq.com',port:465,secure:true,
+      auth:{user:process.env.QQ_EMAIL,pass:process.env.QQ_AUTH_CODE}
+    })
     const info = await transporter.sendMail({
       from:`"${displayName}" <${process.env.QQ_EMAIL}>`,
       to: process.env.TO_EMAIL || process.env.QQ_EMAIL,
@@ -33,17 +36,17 @@ app.post('/api/send_mail', async (req,res)=>{
     })
     res.json({success:true,messageId:info.messageId})
   }catch(err){
+    console.error('send_mail异常：',err);
     res.status(500).json({error:err.message})
   }
 })
 
-//收邮件接口 /api/check_mail
 app.post('/api/check_mail',async (req,res)=>{
-  const client = new ImapFlow({
-    host:'imap.qq.com',port:993,secure:true,
-    auth:{user:process.env.QQ_EMAIL,pass:process.env.QQ_AUTH_CODE},logger:false
-  })
   try{
+    const client = new ImapFlow({
+      host:'imap.qq.com',port:993,secure:true,
+      auth:{user:process.env.QQ_EMAIL,pass:process.env.QQ_AUTH_CODE},logger:false
+    })
     await client.connect();
     let lock = await client.getMailboxLock("INBOX");
     let messages = [];
@@ -71,6 +74,7 @@ app.post('/api/check_mail',async (req,res)=>{
     }
     res.json({success:true,count:messages.length,emails:messages})
   }catch(err){
+    console.error('check_mail异常：',err);
     res.status(500).json({error:err.message})
   }
 })
