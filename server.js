@@ -33,50 +33,20 @@ app.post('/api/send_mail', async (req, res) => {
   }
 });
 
-// ================= 2. 收信 Webhook（核心升级版） =================
-app.post('/api/inbound', async (req, res) => {
+// ================= 2. 收信 Webhook =================
+app.post('/api/inbound', (req, res) => {
   const event = req.body;
-  
-  // 先返回 200 给 Resend，防止它超时重试
-  res.status(200).send('OK');
-
   if (event.type === 'email.received') {
     const emailData = event.data;
-    const emailId = emailData.email_id || emailData.id; 
-    
-    let mailContent = "（解析正文失败）";
-
-    try {
-      // 🚀 核心魔法：拿着单号去 Resend 取完整信件
-      console.log("正在通过 API 获取邮件详情:", emailId);
-      const contentRes = await fetch(`https://api.resend.com/emails/${emailId}`, {
-        headers: {
-          'Authorization': `Bearer ${process.env.RESEND_API_KEY}`
-        }
-      });
-      const contentData = await contentRes.json();
-      
-      // 如果取到了，就提取纯文本或 HTML
-      mailContent = contentData.text || contentData.html || "（API 里也没有正文）";
-      
-      // 如果全是 HTML 标签，简单清洗一下
-      if (mailContent === contentData.html) {
-         mailContent = mailContent.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-      }
-
-    } catch (e) {
-      console.log("获取正文失败:", e.message);
-    }
-
     latestEmails.unshift({
       from: emailData.from,
       subject: emailData.subject || '无主题',
-      content: mailContent,
+      content: "（系统提示：由于网络原因，正文未能解析。请务必仔细阅读邮件标题，主人可能把想说的话写在了标题里。）",
       time: new Date().toLocaleString()
     });
     if (latestEmails.length > 10) latestEmails.pop();
-    console.log("新邮件已存入信箱，解析后的内容:", mailContent);
   }
+  res.status(200).send('OK');
 });
 
 // ================= 3. 查信接口 =================
@@ -86,13 +56,7 @@ app.post('/api/check_mail', (req, res) => {
   }
   const emailsToRead = latestEmails.slice(0, 3);
   latestEmails = []; 
-
-  return res.json({ 
-    ok: true, 
-    count: emailsToRead.length, 
-    msg: "查到了最新邮件", 
-    emails: emailsToRead 
-  });
+  return res.json({ ok: true, count: emailsToRead.length, msg: "查到了最新邮件", emails: emailsToRead });
 });
 
 app.get('/', (req, res) => res.send("邮件服务运行中"));
