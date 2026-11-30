@@ -4,7 +4,7 @@ const port = process.env.PORT || 10000;
 
 app.use(express.json());
 
-// 用一个全局变量当“临时信箱”，保存最新收到的邮件
+// 临时信箱
 let latestEmails = [];
 
 // ================= 1. 发信接口（不变） =================
@@ -34,43 +34,40 @@ app.post('/api/send_mail', async (req, res) => {
   }
 });
 
-// ================= 2. 收信 Webhook（只存信，不回信） =================
+// ================= 2. 收信 Webhook（新增了提取 HTML 文字的逻辑） =================
 app.post('/api/inbound', (req, res) => {
   const event = req.body;
   if (event.type === 'email.received') {
     const emailData = event.data;
-    // 把收到的信存入信箱
+    
+    // 🚀 核心修改：优先取纯文本，如果没有，就把 HTML 标签清掉提取文字
+    let mailContent = emailData.text;
+    if (!mailContent && emailData.html) {
+      // 用正则把 <xxx> 的标签全删掉，只留文字
+      mailContent = emailData.html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+    if (!mailContent) mailContent = "（这封邮件完全没有内容）";
+
     latestEmails.unshift({
       from: emailData.from,
       subject: emailData.subject || '无主题',
-      content: emailData.text || "（这封邮件没有纯文本内容）",
+      content: mailContent,
       time: new Date().toLocaleString()
     });
-    // 最多存10封，防止内存爆掉
     if (latestEmails.length > 10) latestEmails.pop();
-    console.log("信箱收到新邮件:", latestEmails[0]);
+    console.log("信箱收到新邮件，解析后的内容:", latestEmails[0]);
   }
   res.status(200).send('OK');
 });
 
-// ================= 3. 新增：给糯叽叽调用的“查信”接口 =================
+// ================= 3. 查信接口（不变） =================
 app.post('/api/check_mail', (req, res) => {
-  console.log("糯叽叽正在查收邮件...");
   if (latestEmails.length === 0) {
     return res.json({ ok: true, count: 0, msg: "目前没有收到任何新回信哦。" });
   }
-  
-  // 返回最新的3封信
   const emailsToRead = latestEmails.slice(0, 3);
-  // 读取后清空信箱（避免重复读取）
   latestEmails = []; 
-
-  return res.json({ 
-    ok: true, 
-    count: emailsToRead.length, 
-    msg: "查到了最新邮件",
-    emails: emailsToRead 
-  });
+  return res.json({ ok: true, count: emailsToRead.length, msg: "查到了最新邮件", emails: emailsToRead });
 });
 
 app.get('/', (req, res) => res.send("邮件服务运行中"));
