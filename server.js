@@ -58,9 +58,8 @@ app.post('/api/inbound', (req, res) => {
     console.log("=====================");
   }
 
-  // 必须立刻返回 200 告诉 Resend 收到了
-  res.status(200).send('OK');
-});
+ // 直接把我们收到的数据，当作结果塞回去！
+  res.status(200).json({ 收到啦: true, 内容: req.body });
 
 // ================= 3. 根路径健康检查 =================
 app.get('/', (req, res) => res.send("邮件服务运行中"));
